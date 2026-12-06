@@ -1,0 +1,22 @@
+PY := .venv/bin/python -I
+
+.PHONY: setup data build test serve all
+
+setup:            ## create the Python environment
+	uv sync --python 3.13
+
+data:             ## download NSE public archive files (cached; safe to re-run daily after 19:00 IST)
+	python3 -I pipeline/fetch_nse_archives.py ref --out data/raw/ref
+	python3 -I pipeline/fetch_nse_archives.py bhav --out data/raw/bhav
+
+build:            ## evaluate every company and write web/data/jcurve.json
+	$(PY) -m pipeline.build
+
+test:             ## Python tests + browser-engine parity on the built data
+	$(PY) -m pytest -q
+	node tests/rules_parity.mjs
+
+serve:            ## open http://127.0.0.1:8765
+	python3 -I -m http.server 8765 --bind 127.0.0.1 --directory web
+
+all: data build test

@@ -1,0 +1,175 @@
+# J-curve stage tracker: model specification.
+#
+# One file defines the whole model. Python (pipeline/rules.py) and the browser
+# (web/rules.js) evaluate the same rules, so thresholds can change without code changes.
+#
+# Rule grammar:  "<metric> <op> <number | param | metric>"   ops: >= <= > < == !=
+# Groups:        {all: [...]} every child must pass; {any: [...]} one child is enough.
+# Missing data:  a rule with a missing value is "unknown". Unknown never counts as a pass.
+#
+# Stage placement: a company sits at the HIGHEST stage whose test passes. Earlier stages
+# are shown as completed (the cycle is cumulative, and older capex is not visible in two
+# years of quarterly data). The next stage's test is the "stuck gate".
+
+id: jcurve_stage_tracker
+version: "0.1"
+name: J-curve stage tracker
+summary: >-
+  Places each company on a 6-stage investment and earnings cycle, scores it on the
+  9-point J-curve scorecard, and checks for fake J-curves. Research tool, not
+  investment advice.
+
+params:
+  min_quarter_revenue_cr: {label: Minimum quarterly revenue, unit: "₹ cr", default: 25, min: 0, max: 500, step: 5}
+  dep_growth_min_pct: {label: Depreciation growth that signals new capacity, unit: "%", default: 15, min: 0, max: 100, step: 5}
+  capex_to_dep_min: {label: Capex vs depreciation that signals expansion, unit: x, default: 1.5, min: 1, max: 5, step: 0.1}
+  cwip_growth_min_pct: {label: Capital work-in-progress growth, unit: "%", default: 25, min: 0, max: 200, step: 5}
+  rev_turn_min_pct: {label: Revenue growth that shows demand turning up, unit: "%", default: 10, min: 0, max: 50, step: 1}
+  rev_growth_min_pct: {label: Revenue growth for capacity monetisation, unit: "%", default: 15, min: 5, max: 60, step: 1}
+  rev_growth_prev_min_pct: {label: Revenue growth in the previous quarter, unit: "%", default: 10, min: 0, max: 60, step: 1}
+  margin_bps_min: {label: EBITDA margin gain vs a year ago, unit: bps, default: 100, min: 0, max: 500, step: 10}
+  rev_floor_pct: {label: Revenue growth floor for the earnings stage, unit: "%", default: 10, min: 0, max: 40, step: 1}
+  interest_fall_pct: {label: Interest cost change that signals deleveraging, unit: "%", default: -10, min: -60, max: 0, step: 5}
+  utilisation_gap_pp: {label: Revenue growth minus depreciation growth, unit: pp, default: 10, min: 0, max: 50, step: 1}
+  sector_rs_min_pct: {label: Sector price-strength percentile, unit: pctile, default: 67, min: 0, max: 100, step: 1}
+  near_tolerance_pct: {label: How close counts as one test left, unit: "%", default: 25, min: 0, max: 100, step: 5}
+  low_base_margin_pct: {label: Year-ago PAT margin that makes growth a low-base effect, unit: "%", default: 2, min: 0, max: 10, step: 0.5}
+  other_income_share_max_pct: {label: Other income share of profit before tax, unit: "%", default: 30, min: 5, max: 100, step: 5}
+  other_income_rev_max_pct: {label: Other income vs revenue, unit: "%", default: 10, min: 1, max: 50, step: 1}
+  exceptional_share_max_pct: {label: Exceptional items share of profit before tax, unit: "%", default: 15, min: 5, max: 100, step: 5}
+  low_tax_rate_pct: {label: Effective tax rate that looks abnormal, unit: "%", default: 10, min: 0, max: 25, step: 1}
+  gm_spike_bps: {label: Gross margin jump without revenue growth, unit: bps, default: 500, min: 100, max: 2000, step: 50}
+  rs_confirm_pct: {label: Price strength percentile that confirms re-rating, unit: pctile, default: 60, min: 0, max: 100, step: 5}
+  extended_1y_pct: {label: One-year price move treated as extended, unit: "%", default: 100, min: 20, max: 500, step: 10}
+
+# Metric dictionary: labels and units used to explain every rule in the UI.
+metrics:
+  revenue_q0: {label: "Sales, latest quarter", unit: "₹ cr"}
+  ebitda_q0: {label: "Operating profit (EBITDA), latest quarter", unit: "₹ cr"}
+  rev_yoy_q0: {label: "Sales growth vs same quarter last year", unit: "%"}
+  rev_yoy_q1: {label: "Sales growth in the quarter before", unit: "%"}
+  rev_accel_pp: {label: "Sales growth speeding up (vs the quarter before)", unit: pp}
+  ebitda_margin_q0: {label: "Operating margin, latest quarter", unit: "%"}
+  ebitda_margin_q4: {label: "Operating margin, same quarter last year", unit: "%"}
+  margin_chg_bps_q0: {label: "Operating margin change vs last year", unit: bps}
+  margin_chg_bps_q1: {label: "Operating margin change vs last year, in the quarter before", unit: bps}
+  ebitda_yoy_q0: {label: "Operating profit growth vs last year", unit: "%"}
+  pat_q0: {label: "Net profit, latest quarter", unit: "₹ cr"}
+  pat_q4: {label: "Net profit, same quarter last year", unit: "₹ cr"}
+  pat_yoy_q0: {label: "Net profit growth vs last year", unit: "%"}
+  pat_margin_q4: {label: "Net profit margin a year ago", unit: "%"}
+  pat_beats_rev: {label: "Net profit growing faster than sales", unit: flag}
+  core_beats_rev: {label: "Core profit (without other income or one-offs) growing faster than sales", unit: flag}
+  accel_order: {label: "Net profit growth > operating profit growth > sales growth", unit: flag}
+  dep_yoy_q0: {label: "Depreciation growth vs last year (sign of new assets)", unit: "%"}
+  interest_yoy_q0: {label: "Interest cost change vs last year", unit: "%"}
+  turnover_gap_pp: {label: "Sales growth minus depreciation growth (new assets being used)", unit: pp}
+  roce_gap_pp: {label: "Operating profit growth minus depreciation growth (returns on assets)", unit: pp}
+  roce_chg: {label: "Return on capital (ROCE) change vs last year", unit: pp}
+  capex_to_dep: {label: "Capital spending vs depreciation, latest year", unit: x}
+  cwip_yoy: {label: "Capital work-in-progress growth", unit: "%"}
+  fcf_latest_fy: {label: "Free cash flow, latest year", unit: "₹ cr"}
+  fcf_positive: {label: "Free cash flow positive", unit: flag}
+  net_debt: {label: "Net debt, latest", unit: "₹ cr"}
+  net_debt_prev: {label: "Net debt, a year earlier", unit: "₹ cr"}
+  net_debt_falling: {label: "Net debt falling", unit: flag}
+  other_income_share: {label: "Other income as a share of pre-tax profit", unit: "%"}
+  other_income_rev_pct: {label: "Other income compared with sales", unit: "%"}
+  exceptional_share: {label: "One-off items as a share of pre-tax profit", unit: "%"}
+  tax_rate_q0: {label: "Tax rate, latest quarter", unit: "%"}
+  gross_margin_chg_bps: {label: "Gross margin change vs last year", unit: bps}
+  ev_capacity: {label: "New capacity, product or customer (analyst evidence)", unit: flag}
+  ev_customer: {label: "Customer qualification or supply agreement (analyst evidence)", unit: flag}
+  ev_orders: {label: "Order book or demand visibility (analyst evidence)", unit: flag}
+  ev_utilisation: {label: "Capacity utilisation rising (analyst evidence)", unit: flag}
+  ev_guidance: {label: "Better guidance or estimate upgrades (analyst evidence)", unit: flag}
+  industry_rs_pct: {label: "Sector share-price strength, 6 months", unit: pctile}
+  above_sma200: {label: "Share price above its 200-day average", unit: flag}
+  rs_6m_pct: {label: "Share-price strength vs all stocks, 6 months", unit: pctile}
+  ret_1y_pct: {label: "Share-price change, 1 year", unit: "%"}
+
+stages:
+  - id: 1
+    name: Manufacturing capability
+    short: Working business
+    plain: A running business with real sales and an operating profit.
+    test: {all: ["revenue_q0 >= min_quarter_revenue_cr", "ebitda_q0 > 0"]}
+    watch: Sales of at least the minimum and a positive operating profit.
+  - id: 2
+    name: Capacity creation
+    short: Building capacity
+    plain: Spending ahead of demand. A new plant, product line or capacity is being built or has just started.
+    test: {any: ["dep_yoy_q0 >= dep_growth_min_pct", "capex_to_dep >= capex_to_dep_min", "cwip_yoy >= cwip_growth_min_pct", "ev_capacity == 1"]}
+    watch: Capital spending well above depreciation, rising work-in-progress, or new capacity announced.
+  - id: 3
+    name: Customer acquisition
+    short: Winning customers
+    plain: Demand shows up. Orders, customer approvals, or sales growth that is speeding up.
+    test: {any: [{all: ["rev_yoy_q0 >= rev_turn_min_pct", "rev_accel_pp > 0"]}, "ev_customer == 1", "ev_orders == 1"]}
+    watch: Customer approvals, supply agreements, a growing order book, or sales growth speeding up.
+  - id: 4
+    name: Capacity monetisation
+    short: Sales ramping up
+    plain: The new capacity is being sold. Sales grow fast, faster than the asset base.
+    test: {all: ["rev_yoy_q0 >= rev_growth_min_pct"]}
+    support: ["rev_yoy_q1 >= rev_growth_prev_min_pct", "turnover_gap_pp > 0", "ev_utilisation == 1"]
+    watch: Fast sales growth for two quarters in a row, with plants running fuller.
+  - id: 5
+    name: Earnings acceleration
+    short: Profits speeding up
+    plain: Profit grows faster than sales. Margins widen while sales still grow.
+    test: {all: ["margin_chg_bps_q0 >= margin_bps_min", "rev_yoy_q0 >= rev_floor_pct"]}
+    support: ["margin_chg_bps_q1 >= margin_bps_min", "pat_beats_rev == 1", "core_beats_rev == 1"]
+    watch: Margin up by at least the threshold for two quarters in a row, with net profit growing faster than sales.
+  - id: 6
+    name: Cash generation and debt reduction
+    short: Cash in, debt down
+    plain: The investment pays back. Free cash flow turns positive and debt falls.
+    test: {any: [{all: ["fcf_positive == 1", "net_debt_falling == 1"]}, {all: ["interest_yoy_q0 <= interest_fall_pct", "ebitda_yoy_q0 > 0"]}]}
+    watch: Positive free cash flow and lower net debt (or falling interest cost while operating profit grows).
+
+# The 9-point scorecard. auto = measured; proxy = measured indirectly; manual = analyst evidence.
+scorecard:
+  - {id: sector_tailwind, label: "Sector tailwind", method: proxy, rule: "industry_rs_pct >= sector_rs_min_pct", how: "Sector's 6-month price strength ranks in the top third."}
+  - {id: revenue_acceleration, label: "Revenue acceleration", method: auto, rule: {all: ["rev_yoy_q0 >= rev_growth_min_pct", "rev_accel_pp > 0"]}, how: "Revenue growth above the threshold and faster than last quarter."}
+  - {id: demand_visibility, label: "Strong demand visibility", method: manual, rule: "ev_orders == 1", how: "Order book, backlog or guidance gives visibility."}
+  - {id: new_capacity, label: "New capacity / product / customer", method: proxy, rule: {any: ["dep_yoy_q0 >= dep_growth_min_pct", "capex_to_dep >= capex_to_dep_min", "cwip_yoy >= cwip_growth_min_pct", "ev_capacity == 1"]}, how: "Depreciation or capex shows new assets, or analyst evidence."}
+  - {id: utilisation_rising, label: "Capacity utilisation rising", method: proxy, rule: {any: ["turnover_gap_pp >= utilisation_gap_pp", "ev_utilisation == 1"]}, how: "Revenue grows well ahead of depreciation (assets used harder), or analyst evidence."}
+  - {id: margin_expansion, label: "Margin expansion", method: auto, rule: "margin_chg_bps_q0 >= margin_bps_min", how: "EBITDA margin up at least the threshold vs a year ago."}
+  - {id: debt_falling, label: "Debt / interest falling", method: auto, rule: {any: ["net_debt_falling == 1", "interest_yoy_q0 < 0"]}, how: "Net debt lower than a year ago, or interest cost falling."}
+  - {id: roce_improving, label: "ROCE improving", method: proxy, rule: {any: ["roce_chg > 0", "roce_gap_pp > 0"]}, how: "Reported ROCE up, or EBIT growing faster than depreciation."}
+  - {id: better_guidance, label: "Better guidance / estimate upgrades", method: manual, rule: "ev_guidance == 1", how: "Management raised guidance or estimates moved up."}
+
+bands:
+  - {max: 3, label: Story, tone: grey}
+  - {max: 6, label: Emerging inflection, tone: amber}
+  - {max: 8, label: Strong candidate, tone: green}
+  - {max: 9, label: "Exceptional setup (check valuation)", tone: purple}
+
+# Fake J-curve checks: a PAT jump alone means nothing. Each flag asks for a closer look.
+flags:
+  - {id: low_base, label: "Low base", rule: {any: ["pat_q4 <= 0", "pat_margin_q4 < low_base_margin_pct"]}, why: "Year-ago profit was negative or tiny, so the growth rate overstates the change."}
+  - {id: other_income, label: "Other income", rule: {any: ["other_income_share >= other_income_share_max_pct", "other_income_rev_pct >= other_income_rev_max_pct"]}, why: "A large part of profit comes from other income, not the core business."}
+  - {id: exceptional, label: "Exceptional items", rule: "exceptional_share >= exceptional_share_max_pct", why: "One-off exceptional items move profit materially."}
+  - {id: tax, label: "Tax reversal / low tax", rule: "tax_rate_q0 < low_tax_rate_pct", why: "Unusually low tax lifts PAT; check for reversals or credits."}
+  - {id: commodity_inventory, label: "Commodity / inventory gain", rule: {all: ["gross_margin_chg_bps >= gm_spike_bps", "rev_yoy_q0 < rev_turn_min_pct"]}, why: "Gross margin jumped without revenue growth; may be a temporary raw-material or inventory gain."}
+  - {id: core_lagging, label: "Core business not accelerating", rule: {all: ["pat_beats_rev == 1", "core_beats_rev == 0"]}, why: "Reported PAT beats revenue growth but core profit does not."}
+
+manual_checks:
+  - Forex gain in other income or finance cost
+  - One-off order or one-time contract
+  - Is valuation still leaving enough upside?
+
+# Re-rating: the last step of the J-curve path, read from prices.
+price:
+  confirmed: {all: ["above_sma200 == 1", "rs_6m_pct >= rs_confirm_pct"]}
+  extended: "ret_1y_pct >= extended_1y_pct"
+
+questions:
+  - What changed?
+  - Is the market or sector expanding?
+  - Has the company invested ahead of demand?
+  - When will new capacity, product or customer start contributing?
+  - Can revenue grow 20%+ for 2-3 years?
+  - Can margins improve at the same time?
+  - Is valuation still leaving enough upside?

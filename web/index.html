@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>J-Curve Tracker</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2318202f'/%3E%3Ctext x='16' y='22' font-size='17' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3EJ%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true">J</span><span>J-Curve Tracker</span></div>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button type="button" role="tab" data-tab="companies" aria-selected="true">Companies</button>
+      <button type="button" role="tab" data-tab="check" aria-selected="false">Check a company</button>
+      <button type="button" role="tab" data-tab="how" aria-selected="false">How it works</button>
+    </nav>
+    <div class="meta" id="meta"></div>
+  </header>
+
+  <main>
+    <!-- Companies -->
+    <section class="tab-panel" id="tab-companies" role="tabpanel">
+      <div class="hero">
+        <h1>Where is each company on its growth cycle?</h1>
+        <p class="lede">Six steps, from investing to profits speeding up. Click a company to see why.</p>
+      </div>
+      <div class="truth" id="truth"></div>
+      <div class="controls">
+        <input id="search" type="search" placeholder="Search a company" autocomplete="off" aria-label="Search">
+        <div class="seg" id="stage-filter" role="group" aria-label="Filter by step"></div>
+      </div>
+      <div class="card list">
+        <div class="list-head" id="list-head"></div>
+        <div id="rows"></div>
+        <p class="empty" id="empty" hidden>No company matches.</p>
+      </div>
+      <button type="button" class="cta" data-goto="check">Missing a company? Check any NSE stock yourself →</button>
+    </section>
+
+    <!-- Check a company -->
+    <section class="tab-panel" id="tab-check" role="tabpanel" hidden>
+      <div class="hero">
+        <h1>Check any company</h1>
+        <p class="lede">Pick a stock, type a few numbers from its latest quarterly results, and watch its step update.</p>
+      </div>
+      <div class="check-grid">
+        <form class="card form" id="check-form" autocomplete="off" novalidate>
+          <label class="field big">
+            <span>1. Pick a stock</span>
+            <input id="pick" list="universe" placeholder="Type a name or symbol, e.g. Parag or RKFORGE" aria-label="Pick a stock">
+            <datalist id="universe"></datalist>
+          </label>
+          <div class="pick-info" id="pick-info"></div>
+          <fieldset>
+            <legend>2. From its latest quarterly results</legend>
+            <div class="fields" id="fields-main"></div>
+          </fieldset>
+          <details class="more-fields">
+            <summary>More numbers (optional, makes the result stronger)</summary>
+            <div class="fields" id="fields-more"></div>
+          </details>
+          <fieldset>
+            <legend>3. What you know <span class="muted small">(from results, calls or presentations)</span></legend>
+            <div class="evidence" id="fields-ev"></div>
+          </fieldset>
+          <div class="actions">
+            <button type="submit" class="primary" id="save" disabled>Save to my companies</button>
+            <button type="button" class="ghost" id="clear">Clear</button>
+          </div>
+          <p class="muted small">Your numbers stay in this browser only. The step is only as good as the numbers you type.</p>
+        </form>
+        <aside class="card live" id="live" aria-live="polite"></aside>
+      </div>
+      <div class="card mine" id="mine" hidden></div>
+    </section>
+
+    <!-- How it works -->
+    <section class="tab-panel" id="tab-how" role="tabpanel" hidden>
+      <div class="hero">
+        <h1>How it works</h1>
+        <p class="lede">The rules, the data, and how far each number can be trusted.</p>
+      </div>
+      <details class="card acc" open id="acc-real"><summary>What is real here</summary><ul class="facts" id="facts"></ul></details>
+      <details class="card acc" open><summary>The six steps</summary><div class="stages-explain" id="stages-explain"></div></details>
+      <details class="card acc"><summary>The 9-sign checklist</summary><table id="scorecard-explain"></table><p class="muted small" id="bands"></p></details>
+      <details class="card acc"><summary>Warnings: signs of a fake J-curve</summary><table id="flags-explain"></table><p class="muted small" id="manual-checks"></p></details>
+      <details class="card acc"><summary>Check against the report</summary><p class="caveat" id="calib-caveat"></p><div class="table-wrap"><table id="calib"></table></div></details>
+      <details class="card acc"><summary>Which sectors are strong</summary><p class="muted small">Median 6-month share-price change of actively traded stocks in each NSE sector. Used as a rough sector-tailwind sign; it reflects prices, not business data.</p><div id="sectors"></div></details>
+      <details class="card acc"><summary>Thresholds (test the rules)</summary><p class="muted small">Change a threshold and every company updates instantly. Saved in the page link.</p><div class="params" id="params"></div><button type="button" class="ghost" id="reset-params">Reset to defaults</button></details>
+    </section>
+
+    <footer id="footer"></footer>
+  </main>
+
+  <div class="backdrop" id="backdrop"></div>
+  <aside class="drawer" id="drawer" aria-label="Company detail" aria-hidden="true"></aside>
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+  <div id="toast-root"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
