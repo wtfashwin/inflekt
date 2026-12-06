@@ -1,0 +1,93 @@
+"""Load results snapshots (one row per company) from CSV files.
+
+Sources, in override order:
+  1. data/fundamentals/*.csv  bulk imports (Screener export, vendor API dump, ...)
+  2. data/manual/*.csv        analyst inputs; a non-blank cell overrides the import
+
+Any source works if it lands as a CSV with canonical or aliased column names.
+"""
+
+from __future__ import annotations
+
+import csv
+import re
+from pathlib import Path
+
+import yaml
+
+from pipeline.metrics import EVIDENCE_FIELDS, FIELDS, TEXT_FIELDS
+
+BLANKS = {"", "-", "--", "na", "n/a", "nan", "none", "null"}
+TRUE_WORDS = {"yes", "y", "true", "1"}
+FALSE_WORDS = {"no", "n", "false", "0"}
+
+
+def norm(name: str) -> str:
+    return re.sub(r"[\s._]+", "", name.strip().lower())
+
+
+def alias_map(path: Path) -> dict[str, str]:
+    aliases = yaml.safe_load(path.read_text(encoding="utf-8"))
+    mapping = {norm(field): field for field in (*TEXT_FIELDS, *FIELDS)}
+    for canonical, names in aliases.items():
+        for name in names:
+            mapping[norm(name)] = canonical
+    return mapping
+
+
+def parse_value(field: str, text: str) -> object:
+    text = (text or "").strip()
+    if text.lower() in BLANKS:
+        return None
+    if field in TEXT_FIELDS:
+        return text.upper() if field == "symbol" else text
+    if field in EVIDENCE_FIELDS:
+        word = text.lower()
+        if word in TRUE_WORDS:
+            return 1.0
+        if word in FALSE_WORDS:
+            return 0.0
+        raise ValueError(f"{field}: expected yes/no, got {text!r}")
+    cleaned = text.replace(",", "").replace("₹", "").replace("%", "").strip()
+    if cleaned.startswith("(") and cleaned.endswith(")"):
+        cleaned = "-" + cleaned[1:-1]
+    return float(cleaned)
+
+
+def read_csv(path: Path, mapping: dict[str, str]) -> tuple[list[dict], list[str]]:
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        reader = csv.DictReader(handle)
+        columns = {col: mapping.get(norm(col)) for col in reader.fieldnames or []}
+        unmapped = [col for col, field in columns.items() if field is None]
+        rows = []
+        for line_no, raw in enumerate(reader, start=2):
+            row = {}
+            for col, field in columns.items():
+                if field is None:
+                    continue
+                try:
+                    value = parse_value(field, raw.get(col, ""))
+                except ValueError as exc:
+                    raise ValueError(f"{path.name} line {line_no}: {exc}") from exc
+                if value is not None:
+                    row[field] = value
+            if row.get("symbol"):
+                row.setdefault("source", path.stem)
+                rows.append(row)
+    return rows, unmapped
+
+
+def load_snapshots(dirs: list[Path], aliases: Path) -> tuple[dict[str, dict], list[str]]:
+    """Merge every CSV under the given directories. Later directories override earlier ones."""
+    mapping = alias_map(aliases)
+    merged: dict[str, dict] = {}
+    notes: list[str] = []
+    for directory in dirs:
+        for path in sorted(directory.glob("*.csv")):
+            rows, unmapped = read_csv(path, mapping)
+            notes.append(f"{path.name}: {len(rows)} companies")
+            if unmapped:
+                notes.append(f"{path.name}: unmapped columns {unmapped}")
+            for row in rows:
+                merged.setdefault(row["symbol"], {}).update(row)
+    return merged, notes
