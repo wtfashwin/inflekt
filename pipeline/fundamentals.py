@@ -51,7 +51,10 @@ def parse_value(field: str, text: str) -> object:
     cleaned = text.replace(",", "").replace("₹", "").replace("%", "").strip()
     if cleaned.startswith("(") and cleaned.endswith(")"):
         cleaned = "-" + cleaned[1:-1]
-    return float(cleaned)
+    try:
+        return float(cleaned)
+    except ValueError:
+        raise ValueError(f"{field}: expected a number, got {text!r}") from None
 
 
 def read_csv(path: Path, mapping: dict[str, str]) -> tuple[list[dict], list[str], list[str]]:
