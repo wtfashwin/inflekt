@@ -24,6 +24,7 @@ def http_error(code, headers=None):
 def no_sleep(monkeypatch):
     slept = []
     monkeypatch.setattr(fetcher.time, "sleep", slept.append)
+    monkeypatch.setattr(fetcher.random, "uniform", lambda low, high: high)
     return slept
 
 
@@ -82,3 +83,8 @@ def test_retry_after_header_is_honoured_and_capped(tmp_path, monkeypatch, no_sle
     )
     assert fetcher.fetch(URL, tmp_path / "x.csv") == "ok"
     assert no_sleep == [7.0, 60.0]
+
+
+def test_backoff_is_jittered_and_capped():
+    for attempt in range(8):
+        assert 0 <= fetcher.backoff(attempt) <= min(30, 2 * 2**attempt)
