@@ -11,6 +11,8 @@ import csv
 import datetime as dt
 import json
 import math
+import os
+import tempfile
 from pathlib import Path
 
 import yaml
@@ -46,6 +48,20 @@ DISCLAIMER = (
 def read_rows(path: Path) -> list[dict]:
     with path.open(newline="", encoding="utf-8-sig") as handle:
         return [{k.strip(): (v or "").strip() for k, v in row.items()} for row in csv.DictReader(handle)]
+
+
+def write_atomic(path: Path, text: str) -> None:
+    """Readers of the site see the old file or the new one, never a half-written one."""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 def clean(value):
@@ -139,7 +155,7 @@ def build(ref: Path, bhav: Path, inputs: list[Path], out: Path) -> dict:
         "validation": validation,
     }
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
+    write_atomic(out, json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
 
     # Every priced stock, for the "Check a company" picker. Columnar to keep it small.
     cols = ["symbol", "name", "sector", *[k for k in PRICE_FIELDS if k != "ca_events"]]
@@ -148,8 +164,9 @@ def build(ref: Path, bhav: Path, inputs: list[Path], out: Path) -> dict:
         for symbol in sorted(prices.index)
     ]
     universe = {"prices_as_of": payload["meta"]["prices_as_of"], "cols": cols, "rows": rows}
-    (out.parent / "universe.json").write_text(
-        json.dumps(universe, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8"
+    write_atomic(
+        out.parent / "universe.json",
+        json.dumps(universe, ensure_ascii=False, separators=(",", ":"), allow_nan=False),
     )
     return payload
 
