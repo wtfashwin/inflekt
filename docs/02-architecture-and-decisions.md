@@ -1,4 +1,4 @@
-# J-Curve Tracker — Architecture and Decisions
+# Inflekt — Architecture and Decisions
 
 | | |
 |---|---|

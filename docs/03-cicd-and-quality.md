@@ -1,4 +1,4 @@
-# J-Curve Tracker — CI/CD and Quality
+# Inflekt — CI/CD and Quality
 
 | | |
 |---|---|
