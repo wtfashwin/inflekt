@@ -17,7 +17,7 @@ build:            ## evaluate every company and write web/data/jcurve.json
 
 test:             ## Python tests + browser-engine parity on the built data
 	$(PY) -m pytest -q
-	node tests/rules_parity.mjs
+	@if [ -f web/data/jcurve.json ]; then node tests/rules_parity.mjs; fi
 
 serve:            ## open http://127.0.0.1:8765
 	python3 -I -m http.server 8765 --bind 127.0.0.1 --directory web

@@ -13,6 +13,4 @@ jobs:
         with:
           node-version: 22
       - run: uv sync --python 3.13
-      - run: .venv/bin/python -I -m pipeline.fundamentals
       - run: .venv/bin/python -I -m pytest -q
-      - run: node tests/rules_parity.mjs

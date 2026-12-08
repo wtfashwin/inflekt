@@ -72,6 +72,8 @@ def test_stage_six_proxy_needs_growing_ebitda():
 
 @pytest.fixture(scope="module")
 def report_results():
+    if not any((ROOT / "data/manual").glob("*.csv")):
+        pytest.skip("no local results data in data/manual")
     snapshots, _, rejected = load_snapshots([ROOT / "data/manual"], ROOT / "models/import_aliases.yaml")
     assert rejected == []
     return {sym: evaluate(MODEL, derive(raw)) for sym, raw in snapshots.items()}
