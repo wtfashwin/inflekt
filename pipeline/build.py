@@ -105,7 +105,8 @@ def build(ref: Path, bhav: Path, inputs: list[Path], out: Path, force: bool = Fa
     prices, prices_as_of, sector_stats = price_metrics(load_bhav(bhav), sectors, set(names))
     snapshots, notes, rejected = load_snapshots(inputs, ROOT / "models/import_aliases.yaml")
 
-    expected = {r["symbol"]: r for r in read_rows(ROOT / "validation/expected_stages.csv")}
+    calls = ROOT / "data/validation/expected_stages.csv"
+    expected = {r["symbol"]: r for r in read_rows(calls)} if calls.exists() else {}
 
     companies, warnings = [], []
     for symbol, raw in sorted(snapshots.items()):
