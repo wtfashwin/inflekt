@@ -64,6 +64,8 @@ def read_csv(path: Path, mapping: dict[str, str]) -> tuple[list[dict], list[str]
         reader = csv.DictReader(handle)
         columns = {col: mapping.get(norm(col)) for col in reader.fieldnames or []}
         unmapped = [col for col, field in columns.items() if field is None]
+        if "symbol" not in columns.values():
+            return [], unmapped, [f"{path.name}: no symbol column (or alias); file skipped"]
         rows, rejected = [], []
         seen: dict[str, int] = {}
         for line_no, raw in enumerate(reader, start=2):
