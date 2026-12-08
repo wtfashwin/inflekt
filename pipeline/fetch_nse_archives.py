@@ -36,6 +36,12 @@ REF_FILES = {
 }
 
 
+def retry_after(exc: urllib.error.HTTPError, cap: float = 60.0) -> float | None:
+    """Seconds asked for by a 429/503 Retry-After header, capped; None if absent."""
+    value = (exc.headers or {}).get("Retry-After", "")
+    return min(float(value), cap) if value.strip().isdigit() else None
+
+
 def fetch(url: str, dest: Path, retries: int = 3) -> str:
     """Return 'ok', 'missing' (404, e.g. a holiday) or 'error'."""
     for attempt in range(retries):
@@ -56,7 +62,7 @@ def fetch(url: str, dest: Path, retries: int = 3) -> str:
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
                 return "missing"
-            time.sleep(2 * (attempt + 1))
+            time.sleep(retry_after(exc) or 2 * (attempt + 1))
         except (urllib.error.URLError, TimeoutError):
             time.sleep(2 * (attempt + 1))
     return "error"
