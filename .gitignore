@@ -1,7 +1,9 @@
 .venv/
 __pycache__/
 .pytest_cache/
-data/raw/
+# All market and results data stays local; nothing under these folders is committed.
+data/
+web/data/
 *.part
 docs/screenshots/
 *.egg-info/
