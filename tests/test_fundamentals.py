@@ -95,3 +95,10 @@ def test_alias_used_for_two_fields_is_refused(tmp_path):
 
 def test_shipped_aliases_load():
     assert alias_map(ALIASES)[norm("NSE Code")] == "symbol"
+
+
+def test_alias_for_unknown_field_is_refused(tmp_path):
+    path = tmp_path / "aliases.yaml"
+    path.write_text("revenu_q0: [sales]\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="unknown field 'revenu_q0'"):
+        alias_map(path)

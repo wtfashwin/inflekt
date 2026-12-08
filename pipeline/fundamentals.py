@@ -29,7 +29,10 @@ def norm(name: str) -> str:
 def alias_map(path: Path) -> dict[str, str]:
     aliases = yaml.safe_load(path.read_text(encoding="utf-8"))
     mapping = {norm(field): field for field in (*TEXT_FIELDS, *FIELDS)}
+    known = set(TEXT_FIELDS) | set(FIELDS)
     for canonical, names in aliases.items():
+        if canonical not in known:
+            raise ValueError(f"{path.name}: unknown field {canonical!r}")
         for name in names:
             key = norm(name)
             if mapping.get(key, canonical) != canonical:
