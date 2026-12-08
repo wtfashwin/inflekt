@@ -49,6 +49,8 @@ def parse_value(field: str, text: str) -> object:
             return 0.0
         raise ValueError(f"{field}: expected yes/no, got {text!r}")
     cleaned = text.replace(",", "").replace("₹", "").replace("%", "").strip()
+    # PDF and spreadsheet copies often carry a Unicode minus or an en dash.
+    cleaned = cleaned.replace("\u2212", "-").replace("\u2013", "-")
     if cleaned.startswith("(") and cleaned.endswith(")"):
         cleaned = "-" + cleaned[1:-1]
     try:

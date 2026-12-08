@@ -19,6 +19,11 @@ def test_parse_value_formats():
         parse_value("ev_orders", "maybe")
 
 
+def test_unicode_minus_and_en_dash_read_as_negative():
+    assert parse_value("pat_yoy_q0", "\u22128") == -8.0
+    assert parse_value("pat_q4", "\u20139.5") == -9.5
+
+
 def test_screener_style_headers_map(tmp_path):
     path = tmp_path / "screen.csv"
     path.write_text(
