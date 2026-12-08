@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import random
 import sys
 import time
 import urllib.error
@@ -36,6 +37,11 @@ REF_FILES = {
 }
 
 
+def backoff(attempt: int, base: float = 2.0, cap: float = 30.0) -> float:
+    """Full jitter: a random wait up to base * 2**attempt, so retries do not land in step."""
+    return random.uniform(0, min(cap, base * 2**attempt))
+
+
 def retry_after(exc: urllib.error.HTTPError, cap: float = 60.0) -> float | None:
     """Seconds asked for by a 429/503 Retry-After header, capped; None if absent."""
     value = (exc.headers or {}).get("Retry-After", "")
@@ -53,7 +59,7 @@ def fetch(url: str, dest: Path, retries: int = 3) -> str:
                 return "missing"
             if body.lstrip()[:1] == b"<":
                 # A block or error page served with status 200; never cache it as data.
-                time.sleep(2 * (attempt + 1))
+                time.sleep(backoff(attempt))
                 continue
             tmp = dest.with_suffix(dest.suffix + ".part")
             tmp.write_bytes(body)
@@ -62,9 +68,9 @@ def fetch(url: str, dest: Path, retries: int = 3) -> str:
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
                 return "missing"
-            time.sleep(retry_after(exc) or 2 * (attempt + 1))
+            time.sleep(retry_after(exc) or backoff(attempt))
         except (urllib.error.URLError, TimeoutError):
-            time.sleep(2 * (attempt + 1))
+            time.sleep(backoff(attempt))
     return "error"
 
 
