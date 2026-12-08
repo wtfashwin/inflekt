@@ -19,6 +19,8 @@ make serve   # http://127.0.0.1:8765
 ```
 
 Daily refresh after 19:00 IST: `make data build`.
+The build will not overwrite the site if the new data looks worse (fewer companies, fewer
+analyst matches); use `.venv/bin/python -I -m pipeline.build --force` if that is expected.
 
 ## How it is built
 
@@ -45,12 +47,7 @@ The build reads every CSV in `data/fundamentals/` (bulk imports), then `data/man
 Columns: `templates/results_snapshot.csv`. Quarter suffixes: `q0` latest, `q1` previous,
 `q4` same quarter last year, `q5` previous quarter last year. `ev_*` columns take yes/no.
 
-A row with a cell that cannot be read (a word in a number column, anything but yes/no in
-an `ev_*` column), with no symbol, or repeating a symbol already in the same file is
-rejected with a reason; the rest of the file still loads. A file with no symbol column is
-skipped. Numbers may carry commas, ₹, %, a trailing `Cr`, brackets or a Unicode minus for
-negatives. Rejected rows are printed by `make check-inputs` and `make build` and listed in
-`meta.rejected_rows` of `web/data/jcurve.json`.
+Bad rows are skipped with a reason (`make check-inputs` lists them); the rest still loads.
 
 A Screener.in screen export can be dropped in directly if it includes these columns (names
 are mapped in `models/import_aliases.yaml`; the build prints any column it cannot map):
