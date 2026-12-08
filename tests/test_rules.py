@@ -72,7 +72,8 @@ def test_stage_six_proxy_needs_growing_ebitda():
 
 @pytest.fixture(scope="module")
 def report_results():
-    snapshots, _ = load_snapshots([ROOT / "data/manual"], ROOT / "models/import_aliases.yaml")
+    snapshots, _, rejected = load_snapshots([ROOT / "data/manual"], ROOT / "models/import_aliases.yaml")
+    assert rejected == []
     return {sym: evaluate(MODEL, derive(raw)) for sym, raw in snapshots.items()}
 
 
