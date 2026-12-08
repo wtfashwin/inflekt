@@ -88,3 +88,16 @@ def test_retry_after_header_is_honoured_and_capped(tmp_path, monkeypatch, no_sle
 def test_backoff_is_jittered_and_capped():
     for attempt in range(8):
         assert 0 <= fetcher.backoff(attempt) <= min(30, 2 * 2**attempt)
+
+
+def test_bad_cached_bhav_is_fetched_again(tmp_path, monkeypatch):
+    import datetime as dt
+
+    good = tmp_path / "sec_bhavdata_full_01122026.csv"
+    good.write_text("SYMBOL, SERIES, PREV_CLOSE, CLOSE_PRICE\nAAA, EQ, 1, 2\n")
+    bad = tmp_path / "sec_bhavdata_full_02122026.csv"
+    bad.write_text("SYMBOL, SERIES, PREV_CLOSE, CLOSE_PRICE\n")
+    fetched = []
+    monkeypatch.setattr(fetcher, "fetch", lambda url, dest: fetched.append(dest.name) or "ok")
+    fetcher.cmd_bhav(dt.date(2026, 12, 1), dt.date(2026, 12, 2), tmp_path, pause=0)
+    assert fetched == [bad.name]
