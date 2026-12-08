@@ -1,4 +1,4 @@
-# J-Curve Tracker — Backend Engineering Plan
+# Inflekt — Backend Engineering Plan
 
 | | |
 |---|---|
@@ -12,7 +12,7 @@ This document maps each area of the backend-engineering landscape to one choice 
 
 ```mermaid
 mindmap
-  root((J-Curve Tracker))
+  root((Inflekt))
     Hosting
       Static CDN: Cloudflare Pages
       Pipeline VM: India region

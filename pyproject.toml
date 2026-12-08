@@ -1,5 +1,5 @@
 [project]
-name = "jcurve-tracker"
+name = "inflekt"
 version = "0.1.0"
 description = "J-curve stage tracker for Indian equities (MVP)"
 requires-python = ">=3.12"
