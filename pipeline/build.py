@@ -65,6 +65,21 @@ def write_atomic(path: Path, text: str) -> None:
         raise
 
 
+def gate(new: dict, live: dict | None) -> list[str]:
+    """Reasons to refuse publishing over the live data; [] means publish."""
+    if live is None:
+        return []
+    reasons = []
+    before, after = live["meta"]["companies_with_results"], new["meta"]["companies_with_results"]
+    if after * 2 < before:
+        reasons.append(f"companies with results dropped from {before} to {after}")
+    def matches(payload):
+        return sum(v["verdict"] == "match" for v in payload.get("validation", []))
+    if matches(new) < matches(live):
+        reasons.append(f"analyst stage matches fell from {matches(live)} to {matches(new)}")
+    return reasons
+
+
 def clean(value):
     if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
         return None
@@ -73,7 +88,7 @@ def clean(value):
     return value
 
 
-def build(ref: Path, bhav: Path, inputs: list[Path], out: Path) -> dict:
+def build(ref: Path, bhav: Path, inputs: list[Path], out: Path, force: bool = False) -> dict:
     model = yaml.safe_load((ROOT / "models/jcurve.yaml").read_text(encoding="utf-8"))
     problems = check_model(model, set(derive({})) | set(RULE_PRICE_FIELDS))
     if problems:
@@ -158,6 +173,13 @@ def build(ref: Path, bhav: Path, inputs: list[Path], out: Path) -> dict:
         "companies": companies,
         "validation": validation,
     }
+    live = json.loads(out.read_text(encoding="utf-8")) if out.exists() else None
+    reasons = gate(payload, live)
+    if reasons and not force:
+        raise SystemExit(
+            f"not published; {out} keeps the last good data:\n  " + "\n  ".join(reasons)
+            + "\nre-run with --force if this is expected"
+        )
     out.parent.mkdir(parents=True, exist_ok=True)
     write_atomic(out, json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
 
@@ -181,10 +203,11 @@ def main() -> int:
     parser.add_argument("--bhav", type=Path, default=ROOT / "data/raw/bhav")
     parser.add_argument("--inputs", type=Path, nargs="+", default=[ROOT / "data/fundamentals", ROOT / "data/manual"])
     parser.add_argument("--out", type=Path, default=ROOT / "web/data/jcurve.json")
+    parser.add_argument("--force", action="store_true", help="publish even if the quality gate fails")
     args = parser.parse_args()
     for folder in args.inputs:
         folder.mkdir(parents=True, exist_ok=True)
-    payload = build(args.ref, args.bhav, args.inputs, args.out)
+    payload = build(args.ref, args.bhav, args.inputs, args.out, args.force)
     meta = payload["meta"]
     print(f"prices as of {meta['prices_as_of']}: {meta['priced_universe']} stocks")
     print(f"companies with results: {meta['companies_with_results']}")
