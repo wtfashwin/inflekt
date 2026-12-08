@@ -71,3 +71,14 @@ def test_html_page_with_200_is_not_saved(tmp_path, monkeypatch, no_sleep):
     dest = tmp_path / "x.csv"
     assert fetcher.fetch(URL, dest) == "error"
     assert not dest.exists()
+
+
+def test_retry_after_header_is_honoured_and_capped(tmp_path, monkeypatch, no_sleep):
+    serve(
+        monkeypatch,
+        http_error(429, {"Retry-After": "7"}),
+        http_error(503, {"Retry-After": "600"}),
+        b"SYMBOL\n",
+    )
+    assert fetcher.fetch(URL, tmp_path / "x.csv") == "ok"
+    assert no_sleep == [7.0, 60.0]
