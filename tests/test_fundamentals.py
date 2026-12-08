@@ -57,3 +57,11 @@ def test_second_row_for_same_symbol_is_rejected(tmp_path):
     rows, _, rejected = read_csv(path, alias_map(ALIASES))
     assert rows == [{"symbol": "AAA", "revenue_q0": 100.0, "source": "dupes"}]
     assert rejected == ["dupes.csv line 3 (AAA): duplicate of line 2"]
+
+
+def test_file_without_symbol_column_is_skipped_with_reason(tmp_path):
+    path = tmp_path / "nosym.csv"
+    path.write_text("company,revenue_q0\nFoo Ltd,100\n", encoding="utf-8")
+    rows, _, rejected = read_csv(path, alias_map(ALIASES))
+    assert rows == []
+    assert rejected == ["nosym.csv: no symbol column (or alias); file skipped"]
