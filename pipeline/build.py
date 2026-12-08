@@ -19,6 +19,7 @@ import yaml
 
 from pipeline.fundamentals import load_snapshots
 from pipeline.metrics import derive
+from pipeline.model_check import check_model
 from pipeline.prices import load_bhav, price_metrics
 from pipeline.rules import evaluate
 
@@ -74,6 +75,9 @@ def clean(value):
 
 def build(ref: Path, bhav: Path, inputs: list[Path], out: Path) -> dict:
     model = yaml.safe_load((ROOT / "models/jcurve.yaml").read_text(encoding="utf-8"))
+    problems = check_model(model, set(derive({})) | set(RULE_PRICE_FIELDS))
+    if problems:
+        raise SystemExit("models/jcurve.yaml has problems; nothing built:\n  " + "\n  ".join(problems))
 
     names = {r["SYMBOL"]: r["NAME OF COMPANY"] for r in read_rows(ref / "EQUITY_L.csv")}
     sectors: dict[str, str] = {}
