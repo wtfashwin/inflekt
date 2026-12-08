@@ -24,6 +24,12 @@ def test_unicode_minus_and_en_dash_read_as_negative():
     assert parse_value("pat_q4", "\u20139.5") == -9.5
 
 
+def test_trailing_crore_unit_is_dropped():
+    assert parse_value("capex_latest_fy", "924 Cr") == 924.0
+    assert parse_value("net_debt", "1,638 crore") == 1638.0
+    assert parse_value("cash", "12cr.") == 12.0
+
+
 def test_screener_style_headers_map(tmp_path):
     path = tmp_path / "screen.csv"
     path.write_text(
