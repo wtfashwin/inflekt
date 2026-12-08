@@ -26,8 +26,25 @@ def test_screener_style_headers_map(tmp_path):
         "Foo Ltd,FOO,120,100,18.5,x\n",
         encoding="utf-8",
     )
-    rows, unmapped = read_csv(path, alias_map(ALIASES))
+    rows, unmapped, rejected = read_csv(path, alias_map(ALIASES))
     assert rows[0]["symbol"] == "FOO"
     assert rows[0]["revenue_q0"] == 120.0 and rows[0]["revenue_q4"] == 100.0
     assert rows[0]["ebitda_margin_q0"] == 18.5
     assert unmapped == ["Mystery column"]
+    assert rejected == []
+
+
+def test_bad_row_is_rejected_and_the_rest_still_load(tmp_path):
+    path = tmp_path / "mixed.csv"
+    path.write_text(
+        "symbol,revenue_q0,ev_orders\n"
+        "AAA,100,yes\n"
+        "BBB,12O,maybe\n"
+        "CCC,300,no\n",
+        encoding="utf-8",
+    )
+    rows, _, rejected = read_csv(path, alias_map(ALIASES))
+    assert [r["symbol"] for r in rows] == ["AAA", "CCC"]
+    assert len(rejected) == 1
+    assert rejected[0].startswith("mixed.csv line 3 (BBB):")
+    assert "ev_orders" in rejected[0] and "12O" in rejected[0]

@@ -54,27 +54,34 @@ def parse_value(field: str, text: str) -> object:
     return float(cleaned)
 
 
-def read_csv(path: Path, mapping: dict[str, str]) -> tuple[list[dict], list[str]]:
+def read_csv(path: Path, mapping: dict[str, str]) -> tuple[list[dict], list[str], list[str]]:
+    """Return (rows, unmapped columns, rejected rows). A row with a bad cell is
+    rejected with a reason; the rest of the file still loads."""
     with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         columns = {col: mapping.get(norm(col)) for col in reader.fieldnames or []}
         unmapped = [col for col, field in columns.items() if field is None]
-        rows = []
+        rows, rejected = [], []
         for line_no, raw in enumerate(reader, start=2):
-            row = {}
+            row, errors = {}, []
             for col, field in columns.items():
                 if field is None:
                     continue
                 try:
                     value = parse_value(field, raw.get(col, ""))
                 except ValueError as exc:
-                    raise ValueError(f"{path.name} line {line_no}: {exc}") from exc
+                    errors.append(str(exc))
+                    continue
                 if value is not None:
                     row[field] = value
+            if errors:
+                who = row.get("symbol", "?")
+                rejected.append(f"{path.name} line {line_no} ({who}): {'; '.join(errors)}")
+                continue
             if row.get("symbol"):
                 row.setdefault("source", path.stem)
                 rows.append(row)
-    return rows, unmapped
+    return rows, unmapped, rejected
 
 
 def load_snapshots(dirs: list[Path], aliases: Path) -> tuple[dict[str, dict], list[str]]:
@@ -84,7 +91,7 @@ def load_snapshots(dirs: list[Path], aliases: Path) -> tuple[dict[str, dict], li
     notes: list[str] = []
     for directory in dirs:
         for path in sorted(directory.glob("*.csv")):
-            rows, unmapped = read_csv(path, mapping)
+            rows, unmapped, _rejected = read_csv(path, mapping)
             notes.append(f"{path.name}: {len(rows)} companies")
             if unmapped:
                 notes.append(f"{path.name}: unmapped columns {unmapped}")
