@@ -49,3 +49,11 @@ def test_bad_row_is_rejected_and_the_rest_still_load(tmp_path):
     assert rejected[0].startswith("mixed.csv line 3 (BBB):")
     assert "revenue_q0: expected a number, got '12O'" in rejected[0]
     assert "ev_orders: expected yes/no, got 'maybe'" in rejected[0]
+
+
+def test_second_row_for_same_symbol_is_rejected(tmp_path):
+    path = tmp_path / "dupes.csv"
+    path.write_text("symbol,revenue_q0\nAAA,100\naaa,999\n", encoding="utf-8")
+    rows, _, rejected = read_csv(path, alias_map(ALIASES))
+    assert rows == [{"symbol": "AAA", "revenue_q0": 100.0, "source": "dupes"}]
+    assert rejected == ["dupes.csv line 3 (AAA): duplicate of line 2"]

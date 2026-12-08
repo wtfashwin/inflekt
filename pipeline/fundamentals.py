@@ -65,6 +65,7 @@ def read_csv(path: Path, mapping: dict[str, str]) -> tuple[list[dict], list[str]
         columns = {col: mapping.get(norm(col)) for col in reader.fieldnames or []}
         unmapped = [col for col, field in columns.items() if field is None]
         rows, rejected = [], []
+        seen: dict[str, int] = {}
         for line_no, raw in enumerate(reader, start=2):
             row, errors = {}, []
             for col, field in columns.items():
@@ -82,6 +83,13 @@ def read_csv(path: Path, mapping: dict[str, str]) -> tuple[list[dict], list[str]
                 rejected.append(f"{path.name} line {line_no} ({who}): {'; '.join(errors)}")
                 continue
             if row.get("symbol"):
+                if row["symbol"] in seen:
+                    rejected.append(
+                        f"{path.name} line {line_no} ({row['symbol']}): "
+                        f"duplicate of line {seen[row['symbol']]}"
+                    )
+                    continue
+                seen[row["symbol"]] = line_no
                 row.setdefault("source", path.stem)
                 rows.append(row)
     return rows, unmapped, rejected
