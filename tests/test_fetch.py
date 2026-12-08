@@ -64,3 +64,10 @@ def test_gives_up_after_retries(tmp_path, monkeypatch, no_sleep):
     dest = tmp_path / "x.csv"
     assert fetcher.fetch(URL, dest) == "error"
     assert not dest.exists()
+
+
+def test_html_page_with_200_is_not_saved(tmp_path, monkeypatch, no_sleep):
+    serve(monkeypatch, *[b"<html>Access Denied</html>"] * 3)
+    dest = tmp_path / "x.csv"
+    assert fetcher.fetch(URL, dest) == "error"
+    assert not dest.exists()

@@ -45,6 +45,10 @@ def fetch(url: str, dest: Path, retries: int = 3) -> str:
                 body = resp.read()
             if not body:
                 return "missing"
+            if body.lstrip()[:1] == b"<":
+                # A block or error page served with status 200; never cache it as data.
+                time.sleep(2 * (attempt + 1))
+                continue
             tmp = dest.with_suffix(dest.suffix + ".part")
             tmp.write_bytes(body)
             tmp.replace(dest)
