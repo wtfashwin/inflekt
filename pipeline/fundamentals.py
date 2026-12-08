@@ -128,3 +128,20 @@ def load_snapshots(dirs: list[Path], aliases: Path) -> tuple[dict[str, dict], li
             for row in rows:
                 merged.setdefault(row["symbol"], {}).update(row)
     return merged, notes, rejected
+
+
+def main() -> int:
+    """Check results files without a full build: python -m pipeline.fundamentals"""
+    root = Path(__file__).resolve().parent.parent
+    dirs = [d for d in (root / "data/fundamentals", root / "data/manual") if d.is_dir()]
+    snapshots, notes, rejected = load_snapshots(dirs, root / "models/import_aliases.yaml")
+    for note in notes:
+        print(note)
+    for row in rejected:
+        print(f"rejected {row}")
+    print(f"{len(snapshots)} companies loaded, {len(rejected)} rejected")
+    return 1 if rejected else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
