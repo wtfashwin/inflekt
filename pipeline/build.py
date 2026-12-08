@@ -68,7 +68,7 @@ def build(ref: Path, bhav: Path, inputs: list[Path], out: Path) -> dict:
             sectors.setdefault(row["Symbol"], row["Industry"])
 
     prices, prices_as_of, sector_stats = price_metrics(load_bhav(bhav), sectors, set(names))
-    snapshots, notes = load_snapshots(inputs, ROOT / "models/import_aliases.yaml")
+    snapshots, notes, rejected = load_snapshots(inputs, ROOT / "models/import_aliases.yaml")
 
     expected = {r["symbol"]: r for r in read_rows(ROOT / "validation/expected_stages.csv")}
 
@@ -127,6 +127,7 @@ def build(ref: Path, bhav: Path, inputs: list[Path], out: Path) -> dict:
             "priced_universe": int(len(prices)),
             "inputs": notes,
             "warnings": warnings,
+            "rejected_rows": rejected,
             "disclaimer": DISCLAIMER,
         },
         "model": model,
@@ -168,6 +169,8 @@ def main() -> int:
     print(f"companies with results: {meta['companies_with_results']}")
     for note in meta["inputs"] + meta["warnings"]:
         print(f"  {note}")
+    for row in meta["rejected_rows"]:
+        print(f"  rejected {row}")
     for c in payload["companies"]:
         py = c["py"]
         exp = c["expected"]["stage"] if c["expected"] else "-"

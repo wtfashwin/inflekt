@@ -84,17 +84,20 @@ def read_csv(path: Path, mapping: dict[str, str]) -> tuple[list[dict], list[str]
     return rows, unmapped, rejected
 
 
-def load_snapshots(dirs: list[Path], aliases: Path) -> tuple[dict[str, dict], list[str]]:
-    """Merge every CSV under the given directories. Later directories override earlier ones."""
+def load_snapshots(dirs: list[Path], aliases: Path) -> tuple[dict[str, dict], list[str], list[str]]:
+    """Merge every CSV under the given directories. Later directories override earlier ones.
+    Returns (snapshots by symbol, per-file notes, rejected rows with reasons)."""
     mapping = alias_map(aliases)
     merged: dict[str, dict] = {}
     notes: list[str] = []
+    rejected: list[str] = []
     for directory in dirs:
         for path in sorted(directory.glob("*.csv")):
-            rows, unmapped, _rejected = read_csv(path, mapping)
+            rows, unmapped, bad = read_csv(path, mapping)
+            rejected.extend(bad)
             notes.append(f"{path.name}: {len(rows)} companies")
             if unmapped:
                 notes.append(f"{path.name}: unmapped columns {unmapped}")
             for row in rows:
                 merged.setdefault(row["symbol"], {}).update(row)
-    return merged, notes
+    return merged, notes, rejected
