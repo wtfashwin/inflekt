@@ -84,16 +84,20 @@ def read_csv(path: Path, mapping: dict[str, str]) -> tuple[list[dict], list[str]
                 who = row.get("symbol", "?")
                 rejected.append(f"{path.name} line {line_no} ({who}): {'; '.join(errors)}")
                 continue
-            if row.get("symbol"):
-                if row["symbol"] in seen:
-                    rejected.append(
-                        f"{path.name} line {line_no} ({row['symbol']}): "
-                        f"duplicate of line {seen[row['symbol']]}"
-                    )
-                    continue
-                seen[row["symbol"]] = line_no
-                row.setdefault("source", path.stem)
-                rows.append(row)
+            if not row:
+                continue
+            if not row.get("symbol"):
+                rejected.append(f"{path.name} line {line_no}: no symbol")
+                continue
+            if row["symbol"] in seen:
+                rejected.append(
+                    f"{path.name} line {line_no} ({row['symbol']}): "
+                    f"duplicate of line {seen[row['symbol']]}"
+                )
+                continue
+            seen[row["symbol"]] = line_no
+            row.setdefault("source", path.stem)
+            rows.append(row)
     return rows, unmapped, rejected
 
 
