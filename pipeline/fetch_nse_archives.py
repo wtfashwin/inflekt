@@ -78,6 +78,16 @@ def fetch(url: str, dest: Path, retries: int = 3) -> str:
     return "error"
 
 
+def cached_bhav_ok(path: Path) -> bool:
+    """A cached bhavcopy is trusted only if it has the expected header and at least one row."""
+    if not path.exists():
+        return False
+    with path.open(encoding="utf-8-sig", errors="replace") as handle:
+        header, first_row = handle.readline(), handle.readline()
+    columns = {col.strip() for col in header.split(",")}
+    return {"SYMBOL", "SERIES", "PREV_CLOSE", "CLOSE_PRICE"} <= columns and bool(first_row.strip())
+
+
 def cmd_bhav(start: dt.date, end: dt.date, out: Path, pause: float) -> int:
     """Weekends are tried too: NSE holds special sessions on some Sundays (Budget day,
     Diwali Muhurat). Missing one breaks the PREV_CLOSE chain used for adjustments."""
@@ -90,7 +100,7 @@ def cmd_bhav(start: dt.date, end: dt.date, out: Path, pause: float) -> int:
     day = start
     while day <= end:
         dest = out / f"sec_bhavdata_full_{day:%d%m%Y}.csv"
-        if (dest.exists() and dest.stat().st_size > 0) or day.isoformat() in known_missing:
+        if cached_bhav_ok(dest) or day.isoformat() in known_missing:
             counts["cached"] += 1
         else:
             status = fetch(BHAV_URL.format(ddmmyyyy=f"{day:%d%m%Y}"), dest)
