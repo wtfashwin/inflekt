@@ -12,12 +12,15 @@ J-curves, and checks re-rating from prices. Research tool only; not investment a
 ```sh
 make setup   # Python 3.13 env via uv
 make data    # NSE public archive: bhavcopy (~15 months, cached) + index lists
+make check-inputs  # vet results CSVs; lists rejected rows
 make build   # writes web/data/jcurve.json
-make test    # 30 Python tests + Python/browser engine parity
+make test    # Python tests + Python/browser engine parity
 make serve   # http://127.0.0.1:8765
 ```
 
 Daily refresh after 19:00 IST: `make data build`.
+The build will not overwrite the site if the new data looks worse (fewer companies, fewer
+analyst matches); use `.venv/bin/python -I -m pipeline.build --force` if that is expected.
 
 ## How it is built
 
@@ -43,6 +46,8 @@ The build reads every CSV in `data/fundamentals/` (bulk imports), then `data/man
 (analyst inputs; a filled cell overrides the import). One row per company, ₹ crore.
 Columns: `templates/results_snapshot.csv`. Quarter suffixes: `q0` latest, `q1` previous,
 `q4` same quarter last year, `q5` previous quarter last year. `ev_*` columns take yes/no.
+
+Bad rows are skipped with a reason (`make check-inputs` lists them); the rest still loads.
 
 A Screener.in screen export can be dropped in directly if it includes these columns (names
 are mapped in `models/import_aliases.yaml`; the build prints any column it cannot map):

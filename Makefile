@@ -1,6 +1,6 @@
 PY := .venv/bin/python -I
 
-.PHONY: setup data build test serve all
+.PHONY: setup data check-inputs build test serve all
 
 setup:            ## create the Python environment
 	uv sync --python 3.13
@@ -8,6 +8,9 @@ setup:            ## create the Python environment
 data:             ## download NSE public archive files (cached; safe to re-run daily after 19:00 IST)
 	python3 -I pipeline/fetch_nse_archives.py ref --out data/raw/ref
 	python3 -I pipeline/fetch_nse_archives.py bhav --out data/raw/bhav
+
+check-inputs:     ## check results CSVs in data/fundamentals and data/manual; lists rejected rows
+	$(PY) -m pipeline.fundamentals
 
 build:            ## evaluate every company and write web/data/jcurve.json
 	$(PY) -m pipeline.build
