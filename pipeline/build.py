@@ -11,12 +11,15 @@ import csv
 import datetime as dt
 import json
 import math
+import os
+import tempfile
 from pathlib import Path
 
 import yaml
 
 from pipeline.fundamentals import load_snapshots
 from pipeline.metrics import derive
+from pipeline.model_check import check_model
 from pipeline.prices import load_bhav, price_metrics
 from pipeline.rules import evaluate
 
@@ -48,6 +51,35 @@ def read_rows(path: Path) -> list[dict]:
         return [{k.strip(): (v or "").strip() for k, v in row.items()} for row in csv.DictReader(handle)]
 
 
+def write_atomic(path: Path, text: str) -> None:
+    """Readers of the site see the old file or the new one, never a half-written one."""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def gate(new: dict, live: dict | None) -> list[str]:
+    """Reasons to refuse publishing over the live data; [] means publish."""
+    if live is None:
+        return []
+    reasons = []
+    before, after = live["meta"]["companies_with_results"], new["meta"]["companies_with_results"]
+    if after * 2 < before:
+        reasons.append(f"companies with results dropped from {before} to {after}")
+    def matches(payload):
+        return sum(v["verdict"] == "match" for v in payload.get("validation", []))
+    if matches(new) < matches(live):
+        reasons.append(f"analyst stage matches fell from {matches(live)} to {matches(new)}")
+    return reasons
+
+
 def clean(value):
     if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
         return None
@@ -56,8 +88,11 @@ def clean(value):
     return value
 
 
-def build(ref: Path, bhav: Path, inputs: list[Path], out: Path) -> dict:
+def build(ref: Path, bhav: Path, inputs: list[Path], out: Path, force: bool = False) -> dict:
     model = yaml.safe_load((ROOT / "models/jcurve.yaml").read_text(encoding="utf-8"))
+    problems = check_model(model, set(derive({})) | set(RULE_PRICE_FIELDS))
+    if problems:
+        raise SystemExit("models/jcurve.yaml has problems; nothing built:\n  " + "\n  ".join(problems))
 
     names = {r["SYMBOL"]: r["NAME OF COMPANY"] for r in read_rows(ref / "EQUITY_L.csv")}
     sectors: dict[str, str] = {}
@@ -68,7 +103,7 @@ def build(ref: Path, bhav: Path, inputs: list[Path], out: Path) -> dict:
             sectors.setdefault(row["Symbol"], row["Industry"])
 
     prices, prices_as_of, sector_stats = price_metrics(load_bhav(bhav), sectors, set(names))
-    snapshots, notes = load_snapshots(inputs, ROOT / "models/import_aliases.yaml")
+    snapshots, notes, rejected = load_snapshots(inputs, ROOT / "models/import_aliases.yaml")
 
     expected = {r["symbol"]: r for r in read_rows(ROOT / "validation/expected_stages.csv")}
 
@@ -127,6 +162,7 @@ def build(ref: Path, bhav: Path, inputs: list[Path], out: Path) -> dict:
             "priced_universe": int(len(prices)),
             "inputs": notes,
             "warnings": warnings,
+            "rejected_rows": rejected,
             "disclaimer": DISCLAIMER,
         },
         "model": model,
@@ -137,8 +173,15 @@ def build(ref: Path, bhav: Path, inputs: list[Path], out: Path) -> dict:
         "companies": companies,
         "validation": validation,
     }
+    live = json.loads(out.read_text(encoding="utf-8")) if out.exists() else None
+    reasons = gate(payload, live)
+    if reasons and not force:
+        raise SystemExit(
+            f"not published; {out} keeps the last good data:\n  " + "\n  ".join(reasons)
+            + "\nre-run with --force if this is expected"
+        )
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
+    write_atomic(out, json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
 
     # Every priced stock, for the "Check a company" picker. Columnar to keep it small.
     cols = ["symbol", "name", "sector", *[k for k in PRICE_FIELDS if k != "ca_events"]]
@@ -147,8 +190,9 @@ def build(ref: Path, bhav: Path, inputs: list[Path], out: Path) -> dict:
         for symbol in sorted(prices.index)
     ]
     universe = {"prices_as_of": payload["meta"]["prices_as_of"], "cols": cols, "rows": rows}
-    (out.parent / "universe.json").write_text(
-        json.dumps(universe, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8"
+    write_atomic(
+        out.parent / "universe.json",
+        json.dumps(universe, ensure_ascii=False, separators=(",", ":"), allow_nan=False),
     )
     return payload
 
@@ -159,15 +203,18 @@ def main() -> int:
     parser.add_argument("--bhav", type=Path, default=ROOT / "data/raw/bhav")
     parser.add_argument("--inputs", type=Path, nargs="+", default=[ROOT / "data/fundamentals", ROOT / "data/manual"])
     parser.add_argument("--out", type=Path, default=ROOT / "web/data/jcurve.json")
+    parser.add_argument("--force", action="store_true", help="publish even if the quality gate fails")
     args = parser.parse_args()
     for folder in args.inputs:
         folder.mkdir(parents=True, exist_ok=True)
-    payload = build(args.ref, args.bhav, args.inputs, args.out)
+    payload = build(args.ref, args.bhav, args.inputs, args.out, args.force)
     meta = payload["meta"]
     print(f"prices as of {meta['prices_as_of']}: {meta['priced_universe']} stocks")
     print(f"companies with results: {meta['companies_with_results']}")
     for note in meta["inputs"] + meta["warnings"]:
         print(f"  {note}")
+    for row in meta["rejected_rows"]:
+        print(f"  rejected {row}")
     for c in payload["companies"]:
         py = c["py"]
         exp = c["expected"]["stage"] if c["expected"] else "-"

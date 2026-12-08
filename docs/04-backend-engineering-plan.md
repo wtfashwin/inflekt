@@ -82,9 +82,9 @@ flowchart TB
 
 | Failure | Control |
 |---|---|
-| NSE file late or missing | Retry with backoff; run again at 21:00 IST; keep last good version |
+| NSE file late or missing | Retry with backoff, honouring Retry-After; HTML error pages are never cached; run again at 21:00 IST; keep last good version |
 | Missing trading session | Build refuses to run (guard in `prices.py`) |
-| Bad results row | Rejected with a reason; the rest of the import continues |
+| Bad results row | Rejected with a reason; the rest of the import continues (`fundamentals.py`, `make check-inputs`) |
 | Model edit breaks a rule | Model-integrity test fails in CI |
 | Browser/Python drift | Parity tests fail in CI |
 | CDN or host outage | Static files can be redeployed to any host |

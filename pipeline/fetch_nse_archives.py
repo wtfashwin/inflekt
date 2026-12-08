@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import os
+import random
 import sys
 import time
 import urllib.error
@@ -36,6 +38,17 @@ REF_FILES = {
 }
 
 
+def backoff(attempt: int, base: float = 2.0, cap: float = 30.0) -> float:
+    """Full jitter: a random wait up to base * 2**attempt, so retries do not land in step."""
+    return random.uniform(0, min(cap, base * 2**attempt))
+
+
+def retry_after(exc: urllib.error.HTTPError, cap: float = 60.0) -> float | None:
+    """Seconds asked for by a 429/503 Retry-After header, capped; None if absent."""
+    value = (exc.headers or {}).get("Retry-After", "")
+    return min(float(value), cap) if value.strip().isdigit() else None
+
+
 def fetch(url: str, dest: Path, retries: int = 3) -> str:
     """Return 'ok', 'missing' (404, e.g. a holiday) or 'error'."""
     for attempt in range(retries):
@@ -45,17 +58,34 @@ def fetch(url: str, dest: Path, retries: int = 3) -> str:
                 body = resp.read()
             if not body:
                 return "missing"
+            if body.lstrip()[:1] == b"<":
+                # A block or error page served with status 200; never cache it as data.
+                time.sleep(backoff(attempt))
+                continue
             tmp = dest.with_suffix(dest.suffix + ".part")
-            tmp.write_bytes(body)
+            with tmp.open("wb") as handle:
+                handle.write(body)
+                handle.flush()
+                os.fsync(handle.fileno())
             tmp.replace(dest)
             return "ok"
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
                 return "missing"
-            time.sleep(2 * (attempt + 1))
+            time.sleep(retry_after(exc) or backoff(attempt))
         except (urllib.error.URLError, TimeoutError):
-            time.sleep(2 * (attempt + 1))
+            time.sleep(backoff(attempt))
     return "error"
+
+
+def cached_bhav_ok(path: Path) -> bool:
+    """A cached bhavcopy is trusted only if it has the expected header and at least one row."""
+    if not path.exists():
+        return False
+    with path.open(encoding="utf-8-sig", errors="replace") as handle:
+        header, first_row = handle.readline(), handle.readline()
+    columns = {col.strip() for col in header.split(",")}
+    return {"SYMBOL", "SERIES", "PREV_CLOSE", "CLOSE_PRICE"} <= columns and bool(first_row.strip())
 
 
 def cmd_bhav(start: dt.date, end: dt.date, out: Path, pause: float) -> int:
@@ -70,7 +100,7 @@ def cmd_bhav(start: dt.date, end: dt.date, out: Path, pause: float) -> int:
     day = start
     while day <= end:
         dest = out / f"sec_bhavdata_full_{day:%d%m%Y}.csv"
-        if (dest.exists() and dest.stat().st_size > 0) or day.isoformat() in known_missing:
+        if cached_bhav_ok(dest) or day.isoformat() in known_missing:
             counts["cached"] += 1
         else:
             status = fetch(BHAV_URL.format(ddmmyyyy=f"{day:%d%m%Y}"), dest)
