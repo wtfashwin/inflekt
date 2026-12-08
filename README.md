@@ -12,8 +12,9 @@ J-curves, and checks re-rating from prices. Research tool only; not investment a
 ```sh
 make setup   # Python 3.13 env via uv
 make data    # NSE public archive: bhavcopy (~15 months, cached) + index lists
+make check-inputs  # vet results CSVs; lists rejected rows
 make build   # writes web/data/jcurve.json
-make test    # 30 Python tests + Python/browser engine parity
+make test    # Python tests + Python/browser engine parity
 make serve   # http://127.0.0.1:8765
 ```
 
@@ -43,6 +44,13 @@ The build reads every CSV in `data/fundamentals/` (bulk imports), then `data/man
 (analyst inputs; a filled cell overrides the import). One row per company, ₹ crore.
 Columns: `templates/results_snapshot.csv`. Quarter suffixes: `q0` latest, `q1` previous,
 `q4` same quarter last year, `q5` previous quarter last year. `ev_*` columns take yes/no.
+
+A row with a cell that cannot be read (a word in a number column, anything but yes/no in
+an `ev_*` column), with no symbol, or repeating a symbol already in the same file is
+rejected with a reason; the rest of the file still loads. A file with no symbol column is
+skipped. Numbers may carry commas, ₹, %, a trailing `Cr`, brackets or a Unicode minus for
+negatives. Rejected rows are printed by `make check-inputs` and `make build` and listed in
+`meta.rejected_rows` of `web/data/jcurve.json`.
 
 A Screener.in screen export can be dropped in directly if it includes these columns (names
 are mapped in `models/import_aliases.yaml`; the build prints any column it cannot map):
