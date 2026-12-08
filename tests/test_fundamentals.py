@@ -47,4 +47,5 @@ def test_bad_row_is_rejected_and_the_rest_still_load(tmp_path):
     assert [r["symbol"] for r in rows] == ["AAA", "CCC"]
     assert len(rejected) == 1
     assert rejected[0].startswith("mixed.csv line 3 (BBB):")
-    assert "ev_orders" in rejected[0] and "12O" in rejected[0]
+    assert "revenue_q0: expected a number, got '12O'" in rejected[0]
+    assert "ev_orders: expected yes/no, got 'maybe'" in rejected[0]
