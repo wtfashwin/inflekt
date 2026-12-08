@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import os
 import random
 import sys
 import time
@@ -62,7 +63,10 @@ def fetch(url: str, dest: Path, retries: int = 3) -> str:
                 time.sleep(backoff(attempt))
                 continue
             tmp = dest.with_suffix(dest.suffix + ".part")
-            tmp.write_bytes(body)
+            with tmp.open("wb") as handle:
+                handle.write(body)
+                handle.flush()
+                os.fsync(handle.fileno())
             tmp.replace(dest)
             return "ok"
         except urllib.error.HTTPError as exc:
