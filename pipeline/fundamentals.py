@@ -31,7 +31,10 @@ def alias_map(path: Path) -> dict[str, str]:
     mapping = {norm(field): field for field in (*TEXT_FIELDS, *FIELDS)}
     for canonical, names in aliases.items():
         for name in names:
-            mapping[norm(name)] = canonical
+            key = norm(name)
+            if mapping.get(key, canonical) != canonical:
+                raise ValueError(f"{path.name}: {name!r} maps to both {mapping[key]} and {canonical}")
+            mapping[key] = canonical
     return mapping
 
 
