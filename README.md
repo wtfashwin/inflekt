@@ -1,4 +1,6 @@
-# J-Curve Tracker (MVP)
+# Inflekt (MVP)
+
+J-curve stage tracker for Indian equities.
 
 Project started Friday 4 December 2026. Design documents: [HLD](docs/01-HLD.md) · [Architecture and decisions](docs/02-architecture-and-decisions.md) · [CI/CD and quality](docs/03-cicd-and-quality.md) · [Backend engineering plan](docs/04-backend-engineering-plan.md).
 
@@ -76,8 +78,8 @@ These names have not been checked against a live export yet.
 ## Deploy (not done; behind Cloudflare Access per the product plan)
 
 1. `npx wrangler login` (once, interactive)
-2. `npx wrangler pages project create jcurve-tracker --production-branch main`
-3. `npx wrangler pages deploy web --project-name jcurve-tracker`
-4. Cloudflare Zero Trust → Access → Applications → Self-hosted: `jcurve-tracker.pages.dev`
-   and `*.jcurve-tracker.pages.dev`, policy "allow these emails". This also protects
+2. `npx wrangler pages project create inflekt --production-branch main`
+3. `npx wrangler pages deploy web --project-name inflekt`
+4. Cloudflare Zero Trust → Access → Applications → Self-hosted: `inflekt.pages.dev`
+   and `*.inflekt.pages.dev`, policy "allow these emails". This also protects
    `data/jcurve.json`, which is served from the same domain.

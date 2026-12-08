@@ -1,4 +1,4 @@
-# J-Curve Tracker — High-Level Design
+# Inflekt — High-Level Design
 
 | | |
 |---|---|
