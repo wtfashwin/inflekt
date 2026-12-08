@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from pipeline.fundamentals import alias_map, parse_value, read_csv
+from pipeline.fundamentals import alias_map, norm, parse_value, read_csv
 
 ROOT = Path(__file__).resolve().parent.parent
 ALIASES = ROOT / "models/import_aliases.yaml"
@@ -84,3 +84,14 @@ def test_row_with_data_but_no_symbol_is_rejected_and_blank_rows_ignored(tmp_path
     rows, _, rejected = read_csv(path, alias_map(ALIASES))
     assert [r["symbol"] for r in rows] == ["AAA"]
     assert rejected == ["gaps.csv line 3: no symbol"]
+
+
+def test_alias_used_for_two_fields_is_refused(tmp_path):
+    path = tmp_path / "aliases.yaml"
+    path.write_text("revenue_q0: [sales]\nrevenue_q4: [Sales]\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="maps to both revenue_q0 and revenue_q4"):
+        alias_map(path)
+
+
+def test_shipped_aliases_load():
+    assert alias_map(ALIASES)[norm("NSE Code")] == "symbol"
