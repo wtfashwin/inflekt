@@ -30,6 +30,7 @@ Refresh daily after 19:00 IST with `make data build`.
 | Build | `pipeline/build.py` |
 | Website | `web/` |
 | Design documents | `docs/` |
+| Low-level design | `docs/05-LLD.md` |
 
 ## Your data
 

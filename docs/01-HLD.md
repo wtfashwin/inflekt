@@ -7,6 +7,7 @@
 | Project start | Friday 4 December 2026 |
 | This revision | Sunday 6 December 2026 |
 | Status | MVP running locally; target architecture proposed |
+| Low-level design | `05-LLD.md`: how each part of the target is built |
 
 **Contents:**
 
