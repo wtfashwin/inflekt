@@ -25,6 +25,20 @@ How to read this: each decision record (DR) states the decision, its status and 
 | DR-11 | Pipeline runtime: India VM or scheduled runner | Proposed | Maintainer | 15 Jan 2027 |
 | DR-12 | v2 backend: FastAPI + Postgres in an India region | Proposed | Maintainer | Feb 2027 |
 | DR-13 | Honesty labels on every data source in the UI | Accepted | Maintainer | 6 Dec 2026 |
+| DR-14 | Releases are folders that never change, with one pointer file | Proposed | Maintainer | 15 Jan 2027 |
+| DR-15 | One run entrypoint with a record per run; no orchestrator | Proposed | Maintainer | 15 Jan 2027 |
+| DR-16 | Gates as data in three levels; a soft gate is accepted one at a time, with a reason | Proposed | Maintainer | 15 Jan 2027 |
+| DR-17 | Results stored per company-period, append-only | Proposed | Maintainer | 15 Jan 2027 |
+| DR-18 | Internal security id; symbol and ISIN kept as history | Proposed | Maintainer | 15 Jan 2027 |
+| DR-19 | Source registry with a licence class; the source travels in the payload | Proposed | Owner | 15 Jan 2027 |
+| DR-20 | The Python result is the record; the page checks itself against it | Proposed | Maintainer | 15 Jan 2027 |
+| DR-21 | The runner is a container that keeps no state; a fetch trial decides where it runs | Proposed | Maintainer | 15 Jan 2027 |
+| DR-22 | Edge: one Cloudflare Worker serves the site and `/data/*` on one origin | Proposed | Owner | 15 Jan 2027 |
+| DR-23 | Preview deployments carry synthetic sample data only | Proposed | Owner | 15 Jan 2027 |
+| DR-24 | One maintainer: CI holds the second key | Proposed | Owner | 15 Jan 2027 |
+| DR-25 | A file export backs up the user's browser data and is the v2 seam | Proposed | Maintainer | Feb 2027 |
+
+DR-14 to DR-25 come from the low-level design (`05-LLD.md`), written on 9 December 2026. Its open decisions, Q-01 to Q-21, are listed on slide 31 of that document.
 
 ## Component view
 
@@ -108,3 +122,60 @@ Recommendation: a commercial API for the public product; Screener export for int
 
 ### DR-13 Honesty labels
 - Every row and number states its source: real NSE data, report (not verified), or your numbers. Validation against the report carries a circularity warning.
+
+### DR-14 Release folders and a pointer (proposed)
+- **Decision:** Each release is written to its own folder and never changed. `current.json` names the live release and moves only after every blocking check passes, by a compare-and-swap write.
+- **Why:** Today the two site files are replaced one after the other (`pipeline/build.py:185`, `:194-197`), so a reader can load a mismatched pair. A pointer also gives rollback and stop without a deploy.
+- **Rejected:** Overwrite in place (the current gap). Site and data in one deploy: four hops and three vendors on the daily path, and the runner would need a token that can deploy site code.
+
+### DR-15 One run entrypoint (proposed)
+- **Decision:** `python -m pipeline.run` runs the tasks in order and writes one JSON record per run. A scheduler starts it.
+- **Why:** There is one daily job. An orchestrator would be a second thing to keep alive.
+- **Rejected:** Airflow or Dagster. Make as the orchestrator: no record of what ran. A CI workflow as the scheduler: kept as a fallback.
+
+### DR-16 Gates as data (proposed)
+- **Decision:** Checks live in `models/gates.yaml`, each with a level: hard block, soft block or warn. A soft block is accepted one gate at a time with a written reason, which is recorded and shown on the site.
+- **Why:** `--force` overrides every soft gate at once and records nothing (`pipeline/build.py:179`).
+- **Consequence:** Hard gates have no override.
+
+### DR-17 Results per company-period (proposed)
+- **Decision:** Store one row per company, fiscal period, source and time first seen. Never update a row. The q0, q1, q4, q5 snapshot the rules read is a view over these rows.
+- **Why:** "Latest quarter" moves every quarter, so the current wide row cannot hold history. Merging today ignores the period (`pipeline/fundamentals.py:128-129`).
+- **Consequence:** Any past day can be rebuilt as it was known then, which honest back-tests need.
+
+### DR-18 Internal security id (proposed)
+- **Decision:** Join on an internal `security_id`. Keep symbol and ISIN as attributes with start and end dates.
+- **Why:** Symbols change on renames and ISINs change on face-value splits. Today everything joins on SYMBOL (`pipeline/build.py:97-103`).
+- **Refines:** The HLD's ISIN-keyed security master.
+
+### DR-19 Source registry (proposed)
+- **Decision:** `models/sources.yaml` lists each source with an id, the label users see, its kind, whether it is verified, and a licence class. The payload carries the list and, per company, which source each field group came from. The build refuses a release that contains a field from a source not cleared for that environment.
+- **Why:** DR-13 asks for a source on every number. Today the label text is fixed in the page (`web/app.js:250`, `318`, `604`, `607`), and only one `source` per company survives a merge (`pipeline/fundamentals.py:109`).
+
+### DR-20 Record and view (proposed)
+- **Decision:** The Python result in the payload is the record, used by gates, history and alerts. The browser result is the view. On load the page compares its own result at default thresholds with the record and shows a banner if they differ.
+- **Why:** Code and data ship separately, and today the page never reads the record.
+- **Refines:** DR-02.
+
+### DR-21 Stateless runner (proposed)
+- **Decision:** The pipeline runs as a container that keeps no state; all state is in the buckets. Try a managed container job in Mumbai first, then a small VM, then the maintainer's machine. A five-day fetch trial decides.
+- **Why:** It is not known whether the NSE archive serves datacentre addresses. A runner with no state can move in minutes, and the laptop becomes the standby.
+- **Refines:** DR-11.
+
+### DR-22 Edge on one origin (proposed)
+- **Decision:** One Cloudflare Worker serves the static site and `/data/*` from the published bucket, behind Access.
+- **Why:** One origin needs no cross-origin setup, one access policy and a strict content policy. Cloudflare now recommends Workers with static assets over Pages for new projects.
+- **Refines:** DR-10.
+
+### DR-23 Synthetic preview data (proposed)
+- **Decision:** Preview deployments use a small synthetic release, labelled as sample data. Real data appears only in beta and production.
+- **Why:** A preview link must never carry licensed data. The same fixture lets CI run the checks that stopped when data left git.
+
+### DR-24 The machine holds the second key (proposed)
+- **Decision:** Every governed change is a pull request that must pass CI before it merges. When a second person joins, their approval becomes required on `models/`, `.github/` and `infra/`.
+- **Blocker:** GitHub refuses branch protection for this private repo on the current plan, so the rule cannot be enforced yet.
+
+### DR-25 Browser data export (proposed)
+- **Decision:** The site offers "Download my companies" and "Load a file": a JSON file with a schema version.
+- **Why:** Saved data is tied to the site address and is lost when the address changes. The same file is what v2 accounts will accept.
+- **Refines:** DR-09.
