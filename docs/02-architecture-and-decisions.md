@@ -25,6 +25,20 @@ How to read this: each decision record (DR) states the decision, its status and 
 | DR-11 | Pipeline runtime: India VM or scheduled runner | Proposed | Maintainer | 15 Jan 2027 |
 | DR-12 | v2 backend: FastAPI + Postgres in an India region | Proposed | Maintainer | Feb 2027 |
 | DR-13 | Honesty labels on every data source in the UI | Accepted | Maintainer | 6 Dec 2026 |
+| DR-14 | Releases are folders that never change, with one pointer file | Proposed | Maintainer | 15 Jan 2027 |
+| DR-15 | One run entrypoint with a record per run; no orchestrator | Proposed | Maintainer | 15 Jan 2027 |
+| DR-16 | Gates as data in three levels; a soft gate is accepted one at a time, with a reason | Proposed | Maintainer | 15 Jan 2027 |
+| DR-17 | Results stored per company-period, append-only | Proposed | Maintainer | 15 Jan 2027 |
+| DR-18 | Internal security id; symbol and ISIN kept as history | Proposed | Maintainer | 15 Jan 2027 |
+| DR-19 | Source registry with a licence class; the source travels in the payload | Proposed | Owner | 15 Jan 2027 |
+| DR-20 | The Python result is the record; the page checks itself against it | Proposed | Maintainer | 15 Jan 2027 |
+| DR-21 | The runner is a container that keeps no state; a fetch trial decides where it runs | Proposed | Maintainer | 15 Jan 2027 |
+| DR-22 | Edge: one Cloudflare Worker serves the site and `/data/*` on one origin | Proposed | Owner | 15 Jan 2027 |
+| DR-23 | Preview deployments carry synthetic sample data only | Proposed | Owner | 15 Jan 2027 |
+| DR-24 | One maintainer: CI holds the second key | Proposed | Owner | 15 Jan 2027 |
+| DR-25 | A file export backs up the user's browser data and is the v2 seam | Proposed | Maintainer | Feb 2027 |
+
+DR-14 to DR-25 come from the low-level design (`05-LLD.md`), written on 9 December 2026. Its open decisions, Q-01 to Q-21, are listed on slide 31 of that document.
 
 ## Component view
 
