@@ -327,7 +327,7 @@ flowchart LR
 ```
 
 - Three levels: hard block (no override), soft block (can be accepted with a reason), warn (recorded). Thresholds live in `models/gates.yaml`.
-- Today nine of the checks exist in code, some in part. Three more are promised in `docs/03` but not built: coverage within 5%, step drift within 10%, freshness.
+- Today twelve of the checks exist in code, some in part (list in appendix B17.2, catalogue in B7). Three more are promised in `docs/03` but not built: coverage within 5%, step drift within 10%, freshness.
 
 Detail: [B7](06-LLD-appendix.md#b7-gate-catalogue)
 
@@ -600,7 +600,7 @@ flowchart LR
 ```
 
 - Proposed targets: no released day lost · site back within 1 hour · runner back within 4 hours · full rebuild within 30 minutes.
-- Today the hand-made inputs exist only on one laptop (`.gitignore:5`).
+- Today the hand-made inputs exist only on one laptop (`.gitignore:5`). `make backup-inputs` (`Makefile:16-17`) copies them to `~/Backups/inflekt`, which is on the same laptop. The off-laptop home is Q-10.
 
 Detail: [B12](06-LLD-appendix.md#b12-infrastructure)
 
