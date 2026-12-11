@@ -1,6 +1,7 @@
 PY := .venv/bin/python -I
+BACKUP_DIR ?= $(HOME)/Backups/inflekt
 
-.PHONY: setup data check-inputs build test serve all
+.PHONY: setup data check-inputs backup-inputs build test serve all
 
 setup:            ## create the Python environment
 	uv sync --python 3.13
@@ -11,6 +12,9 @@ data:             ## download NSE public archive files (cached; safe to re-run d
 
 check-inputs:     ## check results CSVs in data/fundamentals and data/manual; lists rejected rows
 	$(PY) -m pipeline.fundamentals
+
+backup-inputs:    ## copy data/manual and data/validation into a checked archive in BACKUP_DIR
+	$(PY) -m pipeline.backup_inputs --out "$(BACKUP_DIR)"
 
 build:            ## evaluate every company and write web/data/jcurve.json
 	$(PY) -m pipeline.build

@@ -12,12 +12,15 @@ Research tool only. Not investment advice.
 make setup          # Python environment
 make data           # download NSE price files into data/raw
 make check-inputs   # check your results files
+make backup-inputs  # archive data/manual and data/validation
 make build          # write the site data
 make test           # run the tests
 make serve          # open http://127.0.0.1:8765
 ```
 
 Refresh daily after 19:00 IST with `make data build`.
+
+Your hand-made inputs are gitignored. `make backup-inputs` saves them to `~/Backups/inflekt`, with a checksum file. Restore with `tar -xzf ARCHIVE -C <repo>`. A folder on this machine does not protect against losing the laptop, so set `BACKUP_DIR` to a synced or external folder.
 
 ## Where things live
 

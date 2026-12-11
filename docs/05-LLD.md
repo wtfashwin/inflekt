@@ -327,7 +327,7 @@ flowchart LR
 ```
 
 - Three levels: hard block (no override), soft block (can be accepted with a reason), warn (recorded). Thresholds live in `models/gates.yaml`.
-- Today nine of the checks exist in code, some in part. Three more are promised in `docs/03` but not built: coverage within 5%, step drift within 10%, freshness.
+- Today twelve of the checks exist in code, some in part (list in appendix B17.2, catalogue in B7). Three more are promised in `docs/03` but not built: coverage within 5%, step drift within 10%, freshness.
 
 Detail: [B7](06-LLD-appendix.md#b7-gate-catalogue)
 
@@ -490,7 +490,7 @@ Detail: [B11](06-LLD-appendix.md#b11-security)
 | B · Private until licensed | NSE-derived prices and price metrics | Behind access control only; public after the NSE display licence |
 | C · Publish as derived readings | Metrics, steps and checklist from a source cleared for display | Each carries a source id and an as-of date |
 | D · The user's own | Numbers and evidence typed in the browser | Stay in the browser; export is the user's act |
-| E · Open | Code, model spec, docs | The repo is private today |
+| E · Open | Code, model spec, docs | The repo is public; market and results data stay out of git (`.gitignore:5-6`) |
 
 - Whether a closed beta counts as display under NSE terms is a question for NSE or counsel (decision Q-19).
 
@@ -508,7 +508,7 @@ flowchart LR
 ```
 
 - Governed: model spec · gate thresholds · sources and licence classes · aliases · access list · secrets · stop and resume · accepting a soft gate.
-- Today `main` cannot be protected: GitHub refuses branch protection for this private repo on the current plan (decision Q-16). When a second person joins, their approval becomes required on `models/`, `.github/` and `infra/`.
+- The repo is public, so GitHub allows branch protection on `main`, but it is not turned on yet (decision Q-16). When a second person joins, their approval becomes required on `models/`, `.github/` and `infra/`.
 
 Detail: [B11](06-LLD-appendix.md#b11-security), [B13](06-LLD-appendix.md#b13-delivery-pipeline)
 
@@ -600,7 +600,7 @@ flowchart LR
 ```
 
 - Proposed targets: no released day lost · site back within 1 hour · runner back within 4 hours · full rebuild within 30 minutes.
-- Today the hand-made inputs exist only on one laptop (`.gitignore:5`).
+- Today the hand-made inputs exist only on one laptop (`.gitignore:5`). `make backup-inputs` (`Makefile:16-17`) copies them to `~/Backups/inflekt`, which is on the same laptop. The off-laptop home is Q-10.
 
 Detail: [B12](06-LLD-appendix.md#b12-infrastructure)
 
@@ -624,12 +624,12 @@ Detail: [B12](06-LLD-appendix.md#b12-infrastructure)
 | Q-08 | Preview data | Synthetic sample only | With the CI work |
 | Q-09 | Retention | Raw and control for good; 30 releases hot, then one per month | 15 Jan 2027 |
 | Q-10 | Home for hand-made inputs | A private, versioned bucket | Before the runner moves off the laptop |
-| Q-11 | Data files in git history | Leave while the repo is private; purge history before it is ever shared or made public | Before any sharing |
+| Q-11 | Data files in git history | The repo is public (DR-26): rewrite history without the data files, force-push, and ask GitHub Support to purge the old pull-request refs | Now |
 | Q-12 | Holiday list | Keep a small file, used for notices only | With the run work |
 | Q-13 | Sector for the 72% of stocks with none | Leave as "no data" until a licensed classification is chosen | Feb 2027 |
 | Q-14 | Notice channel and heartbeat service | Email plus one chat channel; an outside heartbeat check | With the run work |
 | Q-15 | Browser checks file hashes from the pointer | On | With the pointer work |
-| Q-16 | Enforcing checks on `main`, and a second approver | A GitHub plan that allows protected branches on a private repo; name a second approver before public launch | 15 Jan 2027 |
+| Q-16 | Enforcing checks on `main`, and a second approver | Protect `main` with the CI job required; the free plan allows it because the repo is public. Name a second approver before public launch | 15 Jan 2027 |
 | Q-17 | Public launch gate | NSE licence, expert sign-off (P3), counsel's view on research-tool wording | Before P4 |
 | Q-18 | v2 scope and timing (DR-12) | After the licence; seams only until then | Feb 2027 |
 | Q-19 | Closed beta under NSE terms | Ask NSE or counsel whether invited-user access needs a licence; until then keep the allow-list to people working on the product | Before beta |

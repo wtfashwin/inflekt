@@ -37,8 +37,9 @@ How to read this: each decision record (DR) states the decision, its status and 
 | DR-23 | Preview deployments carry synthetic sample data only | Proposed | Owner | 15 Jan 2027 |
 | DR-24 | One maintainer: CI holds the second key | Proposed | Owner | 15 Jan 2027 |
 | DR-25 | A file export backs up the user's browser data and is the v2 seam | Proposed | Maintainer | Feb 2027 |
+| DR-26 | The repo stays public; market and results data stay out of git and out of its history | Accepted | Owner | 11 Dec 2026 |
 
-DR-14 to DR-25 come from the low-level design (`05-LLD.md`), written on 9 December 2026. Its open decisions, Q-01 to Q-21, are listed on slide 31 of that document.
+DR-14 to DR-25 come from the low-level design (`05-LLD.md`), written on 9 December 2026. Its open decisions, Q-01 to Q-21, are listed on slide 31 of that document. DR-26 is the owner's answer on repo visibility and Q-11, given on 11 December 2026.
 
 ## Component view
 
@@ -173,9 +174,14 @@ Recommendation: a commercial API for the public product; Screener export for int
 
 ### DR-24 The machine holds the second key (proposed)
 - **Decision:** Every governed change is a pull request that must pass CI before it merges. When a second person joins, their approval becomes required on `models/`, `.github/` and `infra/`.
-- **Blocker:** GitHub refuses branch protection for this private repo on the current plan, so the rule cannot be enforced yet.
+- **Blocker:** none now. The repo is public, so GitHub allows branch protection on `main`. It is not turned on yet (Q-16).
 
 ### DR-25 Browser data export (proposed)
 - **Decision:** The site offers "Download my companies" and "Load a file": a JSON file with a schema version.
 - **Why:** Saved data is tied to the site address and is lost when the address changes. The same file is what v2 accounts will accept.
 - **Refines:** DR-09.
+
+### DR-26 Public repo, no data in history
+- **Decision:** The GitHub repo stays public. Market and results data stay out of git (`.gitignore:5-6`) and are removed from its history.
+- **Why:** On 11 December 2026 the repo was found to be public. Old commits still held site data built from NSE prices, and the analyst calls. Licence class B keeps NSE-derived data private until the NSE licence (slide 24).
+- **Consequence:** History is rewritten without the data files and force-pushed, and GitHub Support is asked to purge the old pull-request refs. Branch protection on `main` is now possible (Q-16). Answers Q-11.
