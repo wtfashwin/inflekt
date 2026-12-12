@@ -30,6 +30,12 @@ def test_trailing_crore_unit_is_dropped():
     assert parse_value("cash", "12cr.") == 12.0
 
 
+def test_bracketed_negative_with_unit_reads_as_negative():
+    assert parse_value("net_debt", "(924 Cr)") == -924.0
+    assert parse_value("net_debt", "(924) Cr") == -924.0
+    assert parse_value("net_debt", "(1,638 crore)") == -1638.0
+
+
 def test_screener_style_headers_map(tmp_path):
     path = tmp_path / "screen.csv"
     path.write_text(
