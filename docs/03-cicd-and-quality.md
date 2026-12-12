@@ -69,7 +69,7 @@ Publishing is blocked, and yesterday's data stays live, if any gate fails.
 | Results import | Every unmapped column is reported; rows without a symbol are rejected | Built (`pipeline/fundamentals.py:93-107`, `:126-127`) |
 | Stage drift | More than 10% of companies changing step in one day needs review | Not built |
 
-Two more gates exist in code and were not listed here: companies with results must not halve, and analyst-call matches must not fall (`pipeline/build.py:68-80`). The full list, with levels, is in the low-level design (`05-LLD.md`, slide 16).
+Three more gates exist in code and were not listed here: companies with results must not halve, prices must not go back to an earlier date than the live data, and analyst-call matches must not fall (`pipeline/build.py:68-84`). The full list, with levels, is in the low-level design (`05-LLD.md`, slide 16).
 
 ## Quality standards
 

@@ -73,6 +73,10 @@ def gate(new: dict, live: dict | None) -> list[str]:
     before, after = live["meta"]["companies_with_results"], new["meta"]["companies_with_results"]
     if after * 2 < before:
         reasons.append(f"companies with results dropped from {before} to {after}")
+    # ISO dates sort as text. An older live file may carry no date; then there is nothing to compare.
+    new_day, live_day = new["meta"].get("prices_as_of"), live["meta"].get("prices_as_of")
+    if new_day and live_day and new_day < live_day:
+        reasons.append(f"prices went back from {live_day} to {new_day}")
     def matches(payload):
         return sum(v["verdict"] == "match" for v in payload.get("validation", []))
     if matches(new) < matches(live):
